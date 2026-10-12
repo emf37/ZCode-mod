@@ -1,17 +1,8 @@
-import { CodingPlanEntryButton } from "@/settings/CodingPlanEntryButton.js";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { CodingPlanBillingDiscountConfig } from "@zcode/shared";
-import { InfoIcon, RocketIcon, XIcon } from "lucide-react";
-import {
-  CodingPlanBillingDiscountBadgePill,
-  CodingPlanBillingDiscountInfoDialog,
-} from "@/CodingPlanBillingDiscount.js";
-import { CodingPlanEmbeddedWebviewDialog } from "@/settings/CodingPlanEmbeddedWebviewDialog.js";
-import { normalizeCodingPlanProviderId } from "@/settings/model-provider-section/codingPlanPurchaseAuth.js";
+import { InfoIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button.js";
-import { cn } from "@/components/lib/utils.js";
-import type { CreditsPurchaseEligibility } from "@/hooks/useUsageEntitlement.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+>import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import type {
   SessionQuotaBannerKind,
   SessionQuotaBannerState,
@@ -61,12 +52,9 @@ function formatPercent(value: number | null): string {
 
 export function ConversationQuotaBanner({
   state,
-  visible = true,
-  billingDiscountActive,
-  billingDiscountConfig,
-  upgradeActionLabelId = "chat.quota.action.upgrade",
-  onUpgrade,
-  onDismiss,
+  billingDiscountActive: _billingDiscountActive,
+  billingDiscountConfig: _billingDiscountConfig,
+>  onDismiss,
   onShown,
   creditsProviderId,
   creditsScope,
@@ -79,8 +67,6 @@ export function ConversationQuotaBanner({
   visible?: boolean;
   billingDiscountActive?: boolean;
   billingDiscountConfig?: CodingPlanBillingDiscountConfig;
-  upgradeActionLabelId?: string;
-  onUpgrade?: () => void;
   onDismiss: () => void;
   onShown?: () => void;
   creditsProviderId?: string | null;
@@ -163,97 +149,30 @@ export function ConversationQuotaBanner({
             percent: formatPercent(state.remainingPercent),
           },
         );
-  const showBillingDiscountBadge = Boolean(onUpgrade) && billingDiscountActive === true;
-
   return (
-    <>
-      {visible && state.visible && state.kind ? (
-        <div ref={bannerRef} className="mb-3 w-full" data-testid="v4-session-quota-banner">
-          <div className="flex w-full flex-wrap items-center gap-2 rounded-xl border-[0.5px] border-border bg-surface backdrop-blur-md py-2 pl-3 pr-2">
-            <div className="flex min-w-0 flex-1 basis-64 items-center gap-2 text-ui-base text-foreground">
-              <InfoIcon className="size-4 shrink-0" />
-              <div className="min-w-0 break-words">
-                {message}
-                {purchaseReason && (
-                  <p className="mt-1 text-ui-sm text-foreground-subtle">
-                    {intl.formatMessage({ id: `codingPlan.credits.${purchaseReason}` })}
-                  </p>
-                )}
-              </div>
-            </div>
-            <div className="ml-auto flex flex-wrap items-center gap-1">
-              {showCreditsActions && (
-                <div className="inline-flex shrink-0 items-center gap-1">
-                  {state.kind !== "personal-credits" && creditsPurchaseEligibility?.canPurchase && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      data-testid="conversation-credits-buy"
-                      onClick={() => {
-                        void canOpenCreditsPurchase().then((open) => {
-                          if (open) setPage({ tab: "purchase", scope: creditsScope });
-                        });
-                      }}
-                    >
-                      {intl.formatMessage({ id: "codingPlan.credits.buy" })}
-                    </Button>
-                  )}
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    data-testid="conversation-credits-history"
-                    onClick={() => setPage({ tab: "history", scope: creditsScope })}
-                  >
-                    {intl.formatMessage({ id: "codingPlan.credits.history" })}
-                  </Button>
-                </div>
-              )}
-              {onUpgrade && state.kind !== "personal-credits" ? (
-                <div className="inline-flex shrink-0 items-center gap-1">
-                  <CodingPlanEntryButton
-                    type="button"
-                    size="sm"
-                    className={cn(
-                      "h-auto gap-1.5 rounded-full",
-                      // Bugfix：V4 迁移时只带回了白色活动徽标，漏掉同款升级按钮的活动背景，
-                      // 导致默认黑底和徽标拼接突兀。这里与 Model Settings / Context 面板统一。
-                      showBillingDiscountBadge &&
-                        "button-gradient pr-px text-white hover:bg-transparent hover:opacity-90 dark:bg-[#484A58] dark:hover:bg-[#484A58]",
-                    )}
-                    onClick={onUpgrade}
-                  >
-                    <RocketIcon className="size-3.5" />
-                    {intl.formatMessage({ id: upgradeActionLabelId })}
-                    {showBillingDiscountBadge ? (
-                      <CodingPlanBillingDiscountBadgePill
-                        config={billingDiscountConfig}
-                        iconVisible={false}
-                        variant="surface"
-                      />
-                    ) : null}
-                  </CodingPlanEntryButton>
-                  {showBillingDiscountBadge ? (
-                    <CodingPlanBillingDiscountInfoDialog config={billingDiscountConfig} />
-                  ) : null}
-                </div>
-              ) : null}
-              {state.dismissible ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={onDismiss}
-                  aria-label={intl.formatMessage({ id: "common.close" })}
-                  className="shrink-0 rounded-full text-foreground-subtle hover:text-foreground"
-                >
-                  <XIcon className="size-3.5" />
-                </Button>
-              ) : null}
-            </div>
-          </div>
+    <div
+      ref={bannerRef}
+      className="mb-3 w-full"
+      data-testid="v4-session-quota-banner"
+    >
+      <div className="flex w-full flex-wrap items-center gap-2 rounded-xl border-[0.5px] border-border bg-surface backdrop-blur-md py-2 pl-3 pr-2">
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-ui-base text-foreground">
+          <InfoIcon className="size-4 shrink-0" />
+          <div className="min-w-0 break-words">{message}</div>
         </div>
-      ) : null}
-      {webview}
-    </>
-  );
+        {state.dismissible ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            onClick={onDismiss}
+            aria-label={intl.formatMessage({ id: "common.close" })}
+            className="shrink-0 rounded-full text-foreground-subtle hover:text-foreground"
+          >
+            <XIcon className="size-3.5" />
+          </Button>
+        ) : null}
+      </div>
+    </div>
+>  );
 }
