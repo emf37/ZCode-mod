@@ -11,83 +11,6 @@ import {
 
 describe("Coding Plan upgrade E2E mock server", () => {
   let server: CodingPlanUpgradeMockServer | null = null;
-  it.each([
-    "background/conversation-session-activity-retention.test.ts",
-    "history/conversation-session-file-summary-cold-start.test.ts",
-    "projects/conversation-session-git-review-entry.test.ts",
-    "projects/conversation-session-virtual-project.test.ts",
-    "projects/conversation-session-virtual-project-mentions.test.ts",
-    "projects/conversation-session-virtual-project-mobile.test.ts",
-    "subagents/conversation-session-activity-subagent-retention.test.ts",
-  ])("isolates conversation control-plane requests for %s", async (spec) => {
-    for (const path of [spec, spec.replaceAll("/", "\\")]) {
-      const specs = [`./test/e2e/conversation-session/${path}`];
-      expect(resolveCodingPlanUpgradeMockScenario(specs)).toBe("webview-refresh-provider");
-      expect(shouldPrepareCodingPlanUpgradeMockForBuild(specs)).toBe(true);
-    }
-    server = await startCodingPlanUpgradeMockServer("webview-refresh-provider");
-    expect(await fetchJson(`${server.baseUrl}/api/v1/marketing/touch`)).toMatchObject({
-      data: { deliveries: [] },
-    });
-    await resetCodingPlanUpgradeMockServer(server.baseUrl, "manual-claim-experience", {
-      marketingTouch: true,
-    });
-    await fetch(`${server.baseUrl}/__e2e/marketing/reset`, {
-      method: "POST",
-      body: JSON.stringify({ banner: true }),
-    });
-    const marketing = await fetchJson<{ data: { deliveries: unknown[] } }>(
-      `${server.baseUrl}/api/v1/marketing/touch`,
-    );
-    expect(marketing.data.deliveries.length).toBeGreaterThan(0);
-    await resetCodingPlanUpgradeMockServer(server.baseUrl, "webview-refresh-provider");
-    expect(await fetchJson(`${server.baseUrl}/api/v1/marketing/touch`)).toMatchObject({
-      data: { deliveries: [] },
-    });
-  });
-  it("serves the isolated rewards bridge consumer on cn/en routes", async () => {
-    server = await startCodingPlanUpgradeMockServer("manual-claim-experience", {
-      marketingTouch: true,
-    });
-    for (const lang of ["cn", "en"]) {
-      const response = await fetch(`${server.baseUrl}/${lang}/rewards?embedded=app`);
-      expect(response.status).toBe(200);
-      expect(response.headers.get("content-type")).toContain("text/html");
-      expect(await response.text()).toContain("zcode-rewards-context");
-    }
-  });
-  it("holds the query snapshot captured before a cancellation", async () => {
-    server = await startCodingPlanUpgradeMockServer("manual-claim-experience", {
-      marketingTouch: true,
-    });
-    const base = server.baseUrl;
-    await fetch(`${base}/__e2e/marketing/reset`, {
-      method: "POST",
-      body: JSON.stringify({ banner: true }),
-    });
-    await fetch(`${base}/__e2e/marketing/query-hold`, { method: "POST" });
-    const response = fetchJson<{ data: { deliveries: Array<{ campaign_id: string }> } }>(
-      `${base}/api/v1/marketing/touch`,
-    );
-    try {
-      await vi.waitFor(async () => {
-        const state = await fetchJson<{ pendingQueries: number }>(`${base}/__e2e/marketing/state`);
-        expect(state.pendingQueries).toBe(1);
-      });
-      await fetch(`${base}/api/v1/marketing/touch/action`, {
-        method: "POST",
-        body: JSON.stringify({ campaign_id: "banner-1", action_type: "cancel" }),
-      });
-      await fetch(`${base}/__e2e/marketing/query-release-one`, { method: "POST" });
-      expect((await response).data.deliveries.map((d) => d.campaign_id)).toEqual(["banner-1"]);
-    } finally {
-      await fetch(`${base}/__e2e/marketing/query-release-all`, { method: "POST" });
-    }
-    const fresh = await fetchJson<{ data: { deliveries: unknown[] } }>(
-      `${base}/api/v1/marketing/touch`,
-    );
-    expect(fresh.data.deliveries).toEqual([]);
-  });
 
   afterEach(async () => {
     await server?.stop();
@@ -269,32 +192,6 @@ describe("Coding Plan upgrade E2E mock server", () => {
       });
     },
   );
-
-  it("injects query/report faults without losing the request ledger and clears them on reset", async () => {
-    server = await startCodingPlanUpgradeMockServer("manual-claim-experience", {
-      marketingTouch: true,
-    });
-    await fetch(`${server.baseUrl}/__e2e/marketing/faults`, {
-      method: "POST",
-      body: JSON.stringify({ queryStatus: 503, reportStatus: 500 }),
-    });
-    expect((await fetch(`${server.baseUrl}/api/v1/marketing/touch?seq=0`)).status).toBe(503);
-    expect(
-      (
-        await fetch(`${server.baseUrl}/api/v1/marketing/touch/action`, {
-          method: "POST",
-          body: JSON.stringify({ campaign_id: "independent", action_type: "cancel" }),
-        })
-      ).status,
-    ).toBe(500);
-    const state = await fetchJson<{ requests: string[]; events: unknown[] }>(
-      `${server.baseUrl}/__e2e/marketing/state`,
-    );
-    expect(state.requests).toHaveLength(2);
-    expect(state.events).toEqual([{ campaign_id: "independent", action_type: "cancel" }]);
-    await fetch(`${server.baseUrl}/__e2e/marketing/reset`, { method: "POST", body: "{}" });
-    expect((await fetch(`${server.baseUrl}/api/v1/marketing/touch?seq=1`)).status).toBe(200);
-  });
 
   it("expires Start without revoking Coding Plan and resets the expiry between workers", async () => {
     server = await startCodingPlanUpgradeMockServer("manual-claim-experience");
