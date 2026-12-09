@@ -8,10 +8,7 @@ import {
 } from "@zcode/shared";
 import type { IUsageStatsService } from "@zcode/services";
 import type { SessionErrorInfo, SessionPhase } from "@zcode/shared/zcode-protocol-v4";
-import {
-  useCodingPlanCredits,
-  useUsageEntitlementWithService,
-} from "@/hooks/useUsageEntitlement.js";
+import { useUsageEntitlementWithService } from "@/hooks/useUsageEntitlement.js";
 import {
   resolveGlmQuotaBannerBusinessCode,
   resolveStartPlanConcurrentLimitBannerReason,
@@ -19,14 +16,8 @@ import {
   resolveStartPlanQuotaExhaustedBusinessCode,
 } from "@/lib/providerBusinessError.js";
 import {
-  isMaxCodingPlanSnapshot,
-  isTerminalCodingPlanSnapshot,
-} from "@/lib/sidebarCodingPlanUpgrade.js";
-import {
   buildSessionQuotaBannerDismissKey,
   buildSessionQuotaBannerState,
-  resolveQuotaBannerUpgradeProviderId,
-  shouldOfferQuotaBannerUpgrade,
 } from "@/v4/sessionQuotaBannerState.js";
 import type { McpUnavailableNotice } from "@/v4/mcpUnavailableBannerNotice.js";
 import { logger } from "@/logger.js";
@@ -113,29 +104,10 @@ export function useV4SessionQuotaBanner(params: {
         }
       : buildStartPlanEntitlementOptions(view, isStartPlanProvider ? activeProviderId! : ""),
   );
-  const personalSnapshot =
-    personalProvider && entitlement.snapshot?.provider?.id === activeProviderId
-      ? entitlement.snapshot
-      : null;
-  const credits = useCodingPlanCredits({
-    preferredProviderId: activeProviderId ?? "",
-    scopeKey: creditsScope,
-    accountAccess: inspection?.access,
-    enabled: Boolean(
-      personalSnapshot?.authenticated &&
-      !personalSnapshot.unavailableReason &&
-      personalSnapshot.context?.scope !== "team" &&
-      personalSnapshot.subscription?.details.length,
-    ),
-  });
-  const refreshCredits = credits.refresh;
   const refreshEntitlement = entitlement.refresh;
   const refresh = useCallback(async () => {
-    await Promise.all([
-      refreshCredits(),
-      refreshEntitlement({ force: true, silent: true, reason: "manual" }),
-    ]);
-  }, [refreshCredits, refreshEntitlement]);
+    await refreshEntitlement({ force: true, silent: true, reason: "manual" });
+  }, [refreshEntitlement]);
   useSyncExternalStore(
     startPlanQuotaReminderStore.subscribe,
     startPlanQuotaReminderStore.getSnapshot,
@@ -150,8 +122,6 @@ export function useV4SessionQuotaBanner(params: {
     activeProviderId,
     snapshot: entitlement.snapshot,
     modelId,
-    credits: credits.snapshot,
-    creditsRolloutEnabled: credits.rolloutEnabled,
     creditsScope,
     isReminderHidden: (key, referenceTime) =>
       startPlanQuotaReminderStore.isHidden(key, reminderOwner, referenceTime),
@@ -208,30 +178,6 @@ export function useV4SessionQuotaBanner(params: {
       sessionId: params.sessionId,
     });
   }, [dismissKey, dismissed, params.sessionId]);
-
-  const upgradeProviderId = resolveQuotaBannerUpgradeProviderId(activeProviderId);
-  const upgradeEntitlement = useUsageEntitlementWithService(params.usageStatsService, {
-    enabled:
-      !personalProvider &&
-      !isStartPlanProvider &&
-      state.visible &&
-      shouldOfferQuotaBannerUpgrade(state.kind),
-    accountAccess: inspection?.access,
-    includeSubscription: true,
-    preferredProviderId: upgradeProviderId ?? undefined,
-    allowDisabledPreferredProvider: true,
-    requirePreferredProvider: true,
-    allowEnvApiKey: false,
-    refreshOnMount: true,
-  });
-  const terminalSnapshot =
-    entitlement.snapshot?.provider?.id === upgradeProviderId
-      ? entitlement.snapshot
-      : upgradeEntitlement.snapshot?.provider?.id === upgradeProviderId
-        ? upgradeEntitlement.snapshot
-        : null;
-  const terminalPlan = terminalSnapshot !== null && isTerminalCodingPlanSnapshot(terminalSnapshot);
-  const maxPlan = terminalSnapshot !== null && isMaxCodingPlanSnapshot(terminalSnapshot);
 
   useEffect(() => {
     if (!personalProvider) return;
@@ -313,19 +259,10 @@ export function useV4SessionQuotaBanner(params: {
 
   return {
     state,
-    creditsScope,
-    creditsProviderId: personalProvider ? activeProviderId : null,
-    creditsRolloutEnabled: credits.rolloutEnabled,
-    canOpenCreditsPurchase: credits.canOpenPurchase,
-    creditsPurchaseEligibility: credits.purchaseEligibility,
-    refreshCredits: refresh,
     dismissKey,
     dismissed,
     dismiss,
     markShown,
     takesOverError,
-    upgradeProviderId:
-      terminalPlan || !shouldOfferQuotaBannerUpgrade(state.kind) ? null : upgradeProviderId,
-    upgradeActionLabelId: maxPlan ? "chat.quota.action.renew" : "chat.quota.action.upgrade",
   } as const;
 }

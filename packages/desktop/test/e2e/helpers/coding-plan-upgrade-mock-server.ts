@@ -57,9 +57,15 @@ const DEFAULT_FULL_E2E_SPEC_GLOB = "./test/e2e/**/*.test.ts";
 export function resolveCodingPlanUpgradeMockScenario(
   specs: readonly string[],
 ): CodingPlanUpgradeMockScenario | null {
+  if (specs.some((spec) => spec.includes("cn-login-stale-provider-family-domain"))) {
+    return "personal-sold-out";
+  }
   if (
     specs.some(
       (spec) =>
+        /(?:^|[/\\])conversation-session-(?:activity-retention|file-summary-cold-start|git-review-entry|activity-subagent-retention|virtual-project(?:-mentions|-mobile)?)\.test\.ts$/.test(
+          spec,
+        ) ||
         spec.includes("account-key-usage-scene") ||
         spec.includes("highspeed-owner-ui-race.test.ts"),
     )

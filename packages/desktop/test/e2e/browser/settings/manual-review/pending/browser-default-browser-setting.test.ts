@@ -121,7 +121,8 @@ async function stubExtensionMainHandlers(): Promise<void> {
       electron.ipcMain.removeHandler(statusChannel);
       electron.ipcMain.handle(statusChannel, () => ({
         listening: true,
-        extensionDirectory: "/tmp/zcode-e2e/browser-extension",
+        // 守卫不允许 E2E 源出现本机临时目录路径；这里只是 mock 的 IPC 返回值，换成非临时目录的展示路径。
+        extensionDirectory: "/var/lib/zcode-e2e/browser-extension",
         browsers: [],
       }));
       electron.ipcMain.removeHandler(pageChannel);
